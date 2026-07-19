@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unified Gateway — LLM Router</title>
+    <meta name="description" content="Self-hosted OpenAI-compatible API gateway for multiple LLM providers">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<nav class="sidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-logo">
+            UNIFIED<br>GATEWAY
+            <span>LLM Router v1.0</span>
+        </div>
+    </div>
+    <div class="sidebar-nav">
+        <div class="nav-item active" data-page="providers">
+            <span class="nav-icon">◧</span>
+            <span>Providers</span>
+        </div>
+        <div class="nav-item" data-page="models">
+            <span class="nav-icon">◫</span>
+            <span>Models</span>
+        </div>
+        <div class="nav-item" data-page="chat">
+            <span class="nav-icon">◨</span>
+            <span>Chat Test</span>
+        </div>
+        <div class="nav-item" data-page="settings">
+            <span class="nav-icon">◩</span>
+            <span>Settings</span>
+        </div>
+    </div>
+    <div class="sidebar-footer">
+        localhost:1188
+    </div>
+</nav>
+
+<!-- ═══ MAIN CONTENT ═══ -->
+<main class="main-content">
+
+    <!-- ─── PROVIDERS PAGE ─── -->
+    <div class="page-section active" id="page-providers">
+        <div class="page-header">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1>Providers</h1>
+                    <p>Configure your LLM API providers — OpenAI, Anthropic, Ollama, or any OpenAI-compatible endpoint</p>
+                </div>
+                <button class="btn btn-primary" onclick="openProviderModal()">+ ADD PROVIDER</button>
+            </div>
+        </div>
+        <div class="page-body" id="providers-list">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- ─── MODELS PAGE ─── -->
+    <div class="page-section" id="page-models">
+        <div class="page-header">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1>Virtual Models</h1>
+                    <p>Create model aliases that route to one or more providers with load balancing</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModelModal()">+ NEW MODEL</button>
+            </div>
+        </div>
+        <div class="page-body" id="models-list">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- ─── CHAT TEST PAGE ─── -->
+    <div class="page-section" id="page-chat">
+        <div class="page-header">
+            <h1>Chat Test</h1>
+            <p>Test your providers and virtual models with a live chat interface</p>
+        </div>
+        <div class="page-body">
+            <div class="chat-container">
+                <div class="chat-header">
+                    <select class="form-select" id="chat-model-select" style="max-width:300px;">
+                        <option value="">Select a model...</option>
+                    </select>
+                    <button class="btn btn-sm btn-secondary" onclick="clearChat()">CLEAR</button>
+                </div>
+                <div class="chat-messages" id="chat-messages">
+                    <div class="empty-state">
+                        <div class="empty-icon">◨</div>
+                        <h3>No messages yet</h3>
+                        <p>Select a model above and start chatting to test your setup</p>
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <textarea class="chat-input" id="chat-input" placeholder="Type a message..." rows="1" onkeydown="handleChatKey(event)"></textarea>
+                    <button class="chat-send" onclick="sendChatMessage()">SEND →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── SETTINGS PAGE ─── -->
+    <div class="page-section" id="page-settings">
+        <div class="page-header">
+            <h1>Settings</h1>
+            <p>Gateway configuration and connection details</p>
+        </div>
+        <div class="page-body">
+            <div class="settings-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Connection Details</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">API Base URL</label>
+                        <div class="copy-box">
+                            <input type="text" value="http://localhost:1188/v1" readonly id="settings-base-url">
+                            <button onclick="copyToClipboard('settings-base-url')">COPY</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Gateway API Key</label>
+                        <div class="copy-box">
+                            <input type="text" id="settings-api-key" readonly>
+                            <button onclick="copyToClipboard('settings-api-key')">COPY</button>
+                        </div>
+                        <div class="form-hint">Use this as your API key in VS Code, Cursor, etc.</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Update Gateway Key</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">New Gateway Key</label>
+                        <input type="text" class="form-input" id="settings-new-key" placeholder="e.g. my-secret-key">
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="updateGatewayKey()">UPDATE KEY</button>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <div class="card-title">Quick Setup — VS Code / Cursor</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">settings.json snippet</label>
+                    <div class="copy-box">
+                        <input type="text" id="settings-vscode-snippet" readonly value=''>
+                        <button onclick="copyToClipboard('settings-vscode-snippet')">COPY</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Python / OpenAI SDK</label>
+                    <div class="copy-box">
+                        <input type="text" id="settings-python-snippet" readonly value=''>
+                        <button onclick="copyToClipboard('settings-python-snippet')">COPY</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<!-- ═══ PROVIDER MODAL ═══ -->
+<div class="modal-overlay" id="provider-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="provider-modal-title">Add Provider</h2>
+            <button class="modal-close" onclick="closeProviderModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="provider-edit-id">
+            <div class="form-group">
+                <label class="form-label">Name</label>
+                <input type="text" class="form-input" id="provider-name" placeholder="e.g. OpenAI Production">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Type</label>
+                    <select class="form-select" id="provider-type">
+                        <option value="openai_compatible">OpenAI Compatible</option>
+                        <option value="anthropic">Anthropic</option>
+                        <option value="ollama">Ollama (Local)</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Base URL</label>
+                    <input type="text" class="form-input" id="provider-url" placeholder="https://api.openai.com/v1">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">API Key</label>
+                <input type="password" class="form-input" id="provider-key" placeholder="sk-...">
+                <div class="form-hint">Leave empty for local providers like Ollama</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" onclick="closeProviderModal()">CANCEL</button>
+            <button class="btn btn-primary btn-sm" onclick="saveProvider()">SAVE</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ MODEL MODAL ═══ -->
+<div class="modal-overlay" id="model-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="model-modal-title">New Virtual Model</h2>
+            <button class="modal-close" onclick="closeModelModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="model-edit-id">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Display Name</label>
+                    <input type="text" class="form-input" id="model-display-name" placeholder="e.g. GPT-4o">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Model ID (auto-generated)</label>
+                    <input type="text" class="form-input" id="model-id" placeholder="auto-generated">
+                    <div class="form-hint">Leave blank to auto-generate, or set a custom ID</div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Routing Strategy</label>
+                <select class="form-select" id="model-strategy">
+                    <option value="single">Single — always use first provider</option>
+                    <option value="round_robin">Round Robin — alternate between providers</option>
+                    <option value="fallback">Fallback — try in order, skip failures</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Linked Providers</label>
+                <div id="model-providers-list">
+                    <!-- Provider link rows added dynamically -->
+                </div>
+                <button class="btn btn-secondary btn-sm mt-2" onclick="addProviderLinkRow()">+ ADD PROVIDER LINK</button>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" onclick="closeModelModal()">CANCEL</button>
+            <button class="btn btn-primary btn-sm" onclick="saveModel()">SAVE</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ TOAST CONTAINER ═══ -->
+<div class="toast-container" id="toast-container"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
